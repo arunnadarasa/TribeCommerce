@@ -1,0 +1,126 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String   @unique
+  password  String
+  role      Role     @default(USER) // USER, ARTIST, ADMIN
+  profile   Profile?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  listings     Listing[]
+  bookings     Booking[]
+  reviews      Review[]
+  payments     Payment[]
+}
+
+model Profile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  bio         String?
+  avatar      String?  // URL
+  location    String?
+  website     String?
+  socialLinks Json?    // { twitter?: string, instagram?: string, tiktok?: string }
+  specialties String[] // e.g., ["hip-hop", "ballet", "contemporary"]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Listing {
+  id          String    @id @default(cuid())
+  title       String
+  description String
+  type        ListingType // CLASS, WORKSHOP, PERFORMANCE, SERVICE
+  price       Float
+  currency    String    @default("usd")
+  location    String?   // physical location or "online"
+  address     Json?     // { lat, lng, street, city, country }
+  mediaUrls   String[]  // images/videos
+  artistId    String
+  artist      User      @relation(fields: [artistId], references: [id])
+  schedule    Json?     // { recurring: boolean, days: string[], startTime, endTime, timezone } OR specific dates
+  capacity    Int?      // max attendees
+  bookings    Booking[]
+  reviews     Review[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Booking {
+  id         String    @id @default(cuid())
+  listingId  String
+  listing    Listing   @relation(fields: [listingId], references: [id])
+  userId     String
+  user       User      @relation(fields: [userId], references: [id])
+  seats      Int       @default(1)
+  totalPrice Float
+  status     BookingStatus @default(PENDING) // PENDING, CONFIRMED, CANCELLED, COMPLETED
+  notes      String?
+  paymentId  String?   // Stripe payment intent ID
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  listingId String
+  listing   Listing  @relation(fields: [listingId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  rating    Int      // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
+}
+
+model Payment {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  listingId     String?
+  listing       Listing?  @relation(fields: [listingId], references: [id])
+  bookingId     String?
+  booking       Booking?  @relation(fields: [bookingId], references: [id])
+  amount        Float
+  currency      String    @default("usd")
+  stripeIntent  String?   // Stripe PaymentIntent ID
+  status        PaymentStatus // PENDING, SUCCEEDED, FAILED, REFUNDED
+  createdAt     DateTime  @default(now())
+}
+
+enum Role {
+  USER
+  ARTIST
+  ADMIN
+}
+
+enum ListingType {
+  CLASS
+  WORKSHOP
+  PERFORMANCE
+  SERVICE
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
